@@ -631,8 +631,8 @@ h1, h2, h3, p {
 
 .tests-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: clamp(16px, 2vw, 22px);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(14px, 1.8vw, 22px);
 }
 
 .test-card {
@@ -665,9 +665,17 @@ h1, h2, h3, p {
   box-shadow: 9px 9px 0 var(--ink);
 }
 
-/* Экзамен 09.02 — тёплый акцент, экзамен 09.03 — бирюзовый. */
+/* Экзамен 09.02 — тёплый акцент, экзамен 09.03 — бирюзовый, общий экзамен — золотой. */
 .test-card--security::after {
   background: radial-gradient(circle at 100% 0, rgba(27, 106, 98, 0.26), transparent 68%);
+}
+
+.test-card--all {
+  background: var(--gold-soft);
+}
+
+.test-card--all::after {
+  background: radial-gradient(circle at 100% 0, rgba(232, 184, 74, 0.5), transparent 68%);
 }
 
 .test-card__top {
@@ -681,13 +689,19 @@ h1, h2, h3, p {
 .test-card__tag {
   display: inline-flex;
   align-items: center;
+  max-width: 100%;
   padding: 4px 10px;
   border: 1px solid currentColor;
-  border-radius: 999px;
+  border-radius: 14px;
   font-size: 10.5px;
   font-weight: 800;
-  letter-spacing: 0.09em;
+  line-height: 1.3;
+  letter-spacing: 0.07em;
   text-transform: uppercase;
+}
+
+.test-card__count {
+  flex: none;
 }
 
 .test-card__count {
@@ -2293,6 +2307,14 @@ h1, h2, h3, p {
   .workbench {
     grid-template-columns: minmax(0, 1fr);
   }
+
+  .tests-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .test-card--all {
+    grid-column: 1 / -1;
+  }
 }
 
 @media (max-width: 720px) {
@@ -2346,6 +2368,10 @@ h1, h2, h3, p {
 
   .tests-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .test-card--all {
+    grid-column: auto;
   }
 
   .resume-banner {

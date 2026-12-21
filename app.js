@@ -215,9 +215,8 @@
     s.resumedAt = s.resumedAt === null ? null : Date.now();
     s.index = Math.min(Math.max(0, parseInt(s.index, 10) || 0), s.items.length - 1);
     s.title = typeof s.title === 'string' ? s.title : 'Тренировка';
-    // Общего экзамена по всем вопросам больше нет: каждый экзамен проходится отдельно.
-    // Старые смешанные попытки (mode === 'all') не восстанавливаем.
-    s.mode = ['seo', 'security', 'mistakes'].indexOf(s.mode) >= 0 ? s.mode : null;
+    // Режимы: экзамен 09.02 (seo), экзамен 09.03 (security), общий экзамен по обоим тестам (all) и повтор ошибок.
+    s.mode = ['all', 'seo', 'security', 'mistakes'].indexOf(s.mode) >= 0 ? s.mode : null;
     if (!s.mode) return;
     s.questionIds = Array.isArray(s.questionIds) ? s.questionIds.filter(known) : null;
     if (!Array.isArray(s.questionIds) || !s.questionIds.length) s.questionIds = null;
@@ -256,6 +255,9 @@
     let pool;
     if (opts.questionIds && opts.questionIds.length) {
       pool = opts.questionIds.map(function (id) { return QMAP.get(id); }).filter(Boolean);
+    } else if (mode === 'all') {
+      // Общий экзамен сразу по двум тестам: 09.02 и 09.03 вместе.
+      pool = DATA.questions.slice();
     } else {
       // Только вопросы одного экзамена: seo (09.02) или security (09.03).
       pool = DATA.questions.filter(function (q) { return q.test === mode; });
@@ -269,7 +271,9 @@
     const testMeta = TESTMAP.get(mode);
     const defaultTitle = mode === 'mistakes'
       ? 'Повтор ошибок · ' + pool.length
-      : (testMeta ? examLabel(testMeta) + ' · ' + testMeta.shortTitle : 'Тренировка');
+      : mode === 'all'
+        ? 'Экзамен 09.02 + 09.03 · Все вопросы'
+        : (testMeta ? examLabel(testMeta) + ' · ' + testMeta.shortTitle : 'Тренировка');
 
     const items = pool.map(function (q) {
       return { qid: q.id, order: makeOrder(q, state.settings.shuffleOptions) };
@@ -453,7 +457,7 @@
     const secTest = TESTMAP.get('security');
     const mistakesCount = state.lastMistakes.length;
 
-    // Ровно два экзамена — по исходным документам 09.02 и 09.03. Общего прогона по всем вопросам нет.
+    // Три режима: экзамен 09.02, экзамен 09.03 и общий экзамен по обоим тестам сразу.
     const cards = [
       {
         mode: 'seo', tag: examLabel(seoTest), count: counts.seo || 0,
@@ -468,6 +472,13 @@
         desc: secTest ? secTest.description : '',
         source: secTest ? secTest.source + ' · ' + (counts.security || 0) + ' ' + questionsWord(counts.security || 0) : '',
         cta: 'Начать ' + examLabel(secTest).toLowerCase()
+      },
+      {
+        mode: 'all', tag: 'Экзамен 09.02 + 09.03', count: total,
+        title: 'Все вопросы',
+        desc: 'Общий экзамен сразу по двум тестам: вопросы 09.02 и 09.03 идут вперемешку. Можно пропускать вопросы и переходить к любому по номеру.',
+        source: '2 исходных теста · ' + total + ' ' + questionsWord(total),
+        cta: 'Начать общий экзамен'
       }
     ];
 
@@ -536,15 +547,17 @@
           '<div class="hero__copy">' +
             '<span class="eyebrow">Подготовка к экзамену</span>' +
             '<h1 class="hero__title">Сдайте экзамен <em>по SEO и безопасности</em> — спокойно и по делу.</h1>' +
-            '<p class="hero__lead">Два экзамена — и каждый проходится отдельно. ' + esc(examLabel(seoTest)) + ': ' + (counts.seo || 0) + ' ' + questionsWord(counts.seo || 0) + ' о поисковой оптимизации, ссылках, HTTPS и SPA. ' + esc(examLabel(secTest)) + ': ' + (counts.security || 0) + ' ' + questionsWord(counts.security || 0) + ' о веб-безопасности и PHP. Отвечайте, сразу смотрите разбор и возвращайтесь к ошибкам, пока они не исчезнут.</p>' +
+            '<p class="hero__lead">Два экзамена — по отдельности или вместе. ' + esc(examLabel(seoTest)) + ': ' + (counts.seo || 0) + ' ' + questionsWord(counts.seo || 0) + ' о поисковой оптимизации, ссылках, HTTPS и SPA. ' + esc(examLabel(secTest)) + ': ' + (counts.security || 0) + ' ' + questionsWord(counts.security || 0) + ' о веб-безопасности и PHP. А общий экзамен смешивает все ' + total + ' ' + questionsWord(total) + ' из двух тестов. Пропускайте сложные вопросы и переходите к любому по номеру.</p>' +
             '<div class="hero__actions">' +
               '<button class="btn btn--accent" type="button" data-action="start" data-mode="seo">' + esc(examLabel(seoTest)) + ' <span class="btn__arrow" aria-hidden="true">→</span></button>' +
               '<button class="btn btn--outline" type="button" data-action="start" data-mode="security">' + esc(examLabel(secTest)) + ' <span class="btn__arrow" aria-hidden="true">→</span></button>' +
+              '<button class="btn btn--outline" type="button" data-action="start" data-mode="all">Оба экзамена · ' + total + ' <span class="btn__arrow" aria-hidden="true">→</span></button>' +
               (mistakesCount ? '<button class="btn btn--ghost" type="button" data-action="start-mistakes">Повторить ошибки · ' + mistakesCount + '</button>' : '') +
             '</div>' +
             '<ul class="hero__chips">' +
               '<li>' + esc(examLabel(seoTest)) + ' · ' + (counts.seo || 0) + ' ' + questionsWord(counts.seo || 0) + ' по SEO и SPA</li>' +
               '<li>' + esc(examLabel(secTest)) + ' · ' + (counts.security || 0) + ' ' + questionsWord(counts.security || 0) + ' по PHP и безопасности</li>' +
+              '<li>Общий экзамен · ' + total + ' ' + questionsWord(total) + '</li>' +
               '<li>Разбор каждого ответа</li>' +
             '</ul>' +
           '</div>' +
@@ -564,7 +577,7 @@
 
         '<section class="section" aria-labelledby="tests-heading">' +
           '<div class="section-head"><span class="section-head__index">01</span><h2 id="tests-heading">Выберите экзамен</h2></div>' +
-          '<p class="section-lead">Каждый экзамен проходится отдельно: свои вопросы, свой результат и свой список ошибок. Настройки ниже применяются к новой попытке.</p>' +
+          '<p class="section-lead">Можно сдать каждый экзамен отдельно — 09.02 и 09.03 — или пройти общий экзамен сразу по всем ' + total + ' ' + questionsWord(total) + ' из двух тестов. Настройки ниже применяются к новой попытке.</p>' +
           '<div class="tests-grid">' + cardsHtml + '</div>' +
         '</section>' +
 
@@ -1258,7 +1271,7 @@
       if (!r) return;
       if (r.mode === 'mistakes' && r.questionIds && r.questionIds.length) {
         startSession('mistakes', { questionIds: r.questionIds.slice() });
-      } else if (r.mode === 'seo' || r.mode === 'security') {
+      } else if (r.mode === 'all' || r.mode === 'seo' || r.mode === 'security') {
         startSession(r.mode);
       }
       return;
