@@ -714,6 +714,35 @@
     const backBtn = s.index > 0
       ? '<button class="btn btn--ghost" type="button" data-action="prev">← Назад</button>'
       : '';
+    // Пропустить вопрос, не отвечая: перейдём к следующему неотвеченному.
+    const skipBtn = (!checkedNow && !answered)
+      ? '<button class="btn btn--ghost" type="button" data-action="skip">Пропустить <span class="btn__arrow" aria-hidden="true">→</span></button>'
+      : '';
+    const finishLink = (isLast && !immediate)
+      ? ''
+      : '<button class="link-button quiz__finish" type="button" data-action="finish">Завершить тест</button>';
+
+    // Навигатор по вопросам: номера идут в порядке текущей попытки (в том числе перемешанной).
+    const navItems = s.items.map(function (it, idx) {
+      const iq = QMAP.get(it.qid);
+      const iAnswered = isAnswered(iq, s.answers[iq.id]);
+      const iChecked = !!(immediate && s.checked[iq.id]);
+      const iCurrent = idx === s.index;
+      let cls = 'qnav__btn';
+      let stateText = 'без ответа';
+      if (iChecked) {
+        cls += isCorrect(iq, s.answers[iq.id]) ? ' is-correct' : ' is-wrong';
+        stateText = isCorrect(iq, s.answers[iq.id]) ? 'верно' : 'ошибка';
+      } else if (iAnswered) {
+        cls += ' is-answered';
+        stateText = 'отвечен';
+      }
+      if (iCurrent) cls += ' is-current';
+      return '<li><button class="' + cls + '" type="button" data-action="jump" data-index="' + idx + '"' +
+        (iCurrent ? ' aria-current="step"' : '') +
+        ' aria-label="Вопрос ' + (idx + 1) + ', ' + stateText + '" title="Вопрос ' + (idx + 1) + ' — ' + stateText + '">' +
+        (idx + 1) + '</button></li>';
+    }).join('');
 
     return '' +
       '<div class="view quiz">' +
@@ -727,8 +756,16 @@
         '</div>' +
         '<div class="quiz__meta">' +
           '<span>Вопрос ' + (s.index + 1) + ' из ' + s.items.length + '</span>' +
-          '<span>Отвечено: ' + answeredCount + ' из ' + s.items.length + '</span>' +
+          '<span class="quiz__meta-answered">Отвечено: ' + answeredCount + ' из ' + s.items.length + '</span>' +
+          finishLink +
         '</div>' +
+        '<nav class="qnav" aria-label="Навигация по вопросам">' +
+          '<div class="qnav__head">' +
+            '<span class="qnav__title">Все вопросы</span>' +
+            '<span class="qnav__hint">Нажмите на номер, чтобы перейти к любому вопросу — даже если они перемешаны.</span>' +
+          '</div>' +
+          '<ol class="qnav__grid">' + navItems + '</ol>' +
+        '</nav>' +
         '<article class="question-card question-card--' + esc(q.test) + '" data-qid="' + esc(q.id) + '" aria-labelledby="question-prompt">' +
           '<div class="question-card__head">' +
             '<span class="pill pill--type">' + esc(typeLabel(q)) + '</span>' +
@@ -743,7 +780,8 @@
           '<div class="question-card__actions">' +
             backBtn +
             '<span class="question-card__actions-spacer"></span>' +
-            '<button class="btn btn--primary" type="button" id="primary-btn" data-action="' + primaryAction + '"' + (!checkedNow && !answered ? ' disabled' : '') + '>' + primaryLabel + ' <span class="btn__arrow" aria-hidden="true">→</span></button>' +
+            skipBtn +
+            '<button class="btn btn--primary" type="button" id="primary-btn" data-action="' + primaryAction + '"' + (!checkedNow && !answered && !(isLast && !immediate) ? ' disabled' : '') + '>' + primaryLabel + ' <span class="btn__arrow" aria-hidden="true">→</span></button>' +
           '</div>' +
         '</article>' +
       '</div>';
@@ -756,8 +794,10 @@
     const btn = document.getElementById('primary-btn');
     if (!btn) return;
     const checkedNow = !!(s.settings.immediate && s.checked[q.id]);
-    btn.disabled = !checkedNow && !isAnswered(q, s.answers[q.id]);
-    const counter = app.querySelector('.quiz__meta span:last-child');
+    const isLast = s.index === s.items.length - 1;
+    // В экзамене на последнем вопросе кнопка «Завершить тест» доступна, даже если он пропущен.
+    btn.disabled = !checkedNow && !isAnswered(q, s.answers[q.id]) && !(isLast && !s.settings.immediate);
+    const counter = app.querySelector('.quiz__meta-answered');
     if (counter) {
       const answeredCount = s.items.filter(function (it) {
         const iq = QMAP.get(it.qid);
@@ -1028,6 +1068,25 @@
     });
   }
 
+  function requestFinish() {
+    const s = state.session;
+    if (!s) return;
+    const unanswered = s.items.filter(function (it) {
+      const q = QMAP.get(it.qid);
+      return !isAnswered(q, s.answers[q.id]);
+    }).length;
+    if (!unanswered) {
+      finishSession();
+      return;
+    }
+    openModal({
+      title: 'Завершить тест?',
+      text: (unanswered === 1 ? 'Без ответа остался 1 вопрос' : 'Без ответа осталось ' + unanswered + ' ' + questionsWord(unanswered)) + '. Пропущенные вопросы будут засчитаны как ошибки, но вы сможете вернуться к ним в разборе. Чтобы ответить, нажмите «Отмена» и выберите номер в списке «Все вопросы».',
+      confirmLabel: 'Завершить тест',
+      onConfirm: function () { finishSession(); }
+    });
+  }
+
   function requestReset() {
     openModal({
       title: 'Сбросить прогресс?',
@@ -1105,9 +1164,11 @@
       const s = state.session;
       if (!s) return;
       const q = QMAP.get(s.items[s.index].qid);
-      if (!s.settings.immediate && !isAnswered(q, s.answers[q.id])) return;
-      if (s.index >= s.items.length - 1) {
-        finishSession();
+      const isLast = s.index >= s.items.length - 1;
+      if (!s.settings.immediate && !isAnswered(q, s.answers[q.id]) && !isLast) return;
+      if (isLast) {
+        // На последнем вопросе можно завершить тест, даже если часть вопросов пропущена.
+        if (!s.settings.immediate || s.checked[q.id]) requestFinish();
       } else {
         s.index += 1;
         save();
@@ -1121,6 +1182,43 @@
       s.index -= 1;
       save();
       render(true);
+      return;
+    }
+    if (action === 'skip') {
+      const s = state.session;
+      if (!s) return;
+      const q = QMAP.get(s.items[s.index].qid);
+      if (s.settings.immediate && s.checked[q.id]) return;
+      // Ищем следующий неотвеченный вопрос по кругу — порядок может быть перемешан.
+      let target = -1;
+      for (let step = 1; step < s.items.length; step++) {
+        const idx = (s.index + step) % s.items.length;
+        const iq = QMAP.get(s.items[idx].qid);
+        if (!isAnswered(iq, s.answers[iq.id])) { target = idx; break; }
+      }
+      if (target < 0) {
+        showToast('Других вопросов без ответа нет — выберите нужный в списке «Все вопросы»');
+        return;
+      }
+      s.index = target;
+      save();
+      render(true);
+      return;
+    }
+    if (action === 'jump') {
+      const s = state.session;
+      if (!s) return;
+      const idx = parseInt(target.dataset.index, 10);
+      if (!Number.isInteger(idx) || idx < 0 || idx >= s.items.length) return;
+      if (idx === s.index) return;
+      s.index = idx;
+      save();
+      render(true);
+      return;
+    }
+    if (action === 'finish') {
+      if (!state.session) return;
+      requestFinish();
       return;
     }
     if (action === 'move-up' || action === 'move-down') {

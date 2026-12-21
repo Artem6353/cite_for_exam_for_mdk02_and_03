@@ -1088,14 +1088,113 @@ h1, h2, h3, p {
 
 .quiz__meta {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 22px;
+  gap: 6px 12px;
+  margin-bottom: 12px;
   color: var(--muted);
   font-size: 12.5px;
   font-weight: 700;
   letter-spacing: 0.03em;
+}
+
+.quiz__finish {
+  font-size: 12.5px;
+}
+
+/* Навигатор по вопросам: можно перейти к любому вопросу, даже при перемешанном порядке. */
+.qnav {
+  margin-bottom: 22px;
+  padding: 13px 15px 15px;
+  border: 1.5px solid var(--ink);
+  border-radius: var(--radius-md);
+  background: rgba(251, 248, 241, 0.84);
+  box-shadow: 3px 3px 0 var(--ink);
+}
+
+.qnav__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 3px 12px;
+  margin-bottom: 10px;
+}
+
+.qnav__title {
+  color: var(--ink);
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.qnav__hint {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.qnav__grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.qnav__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1.5px solid var(--ink);
+  border-radius: 9px;
+  background: var(--paper-2);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: transform 0.15s var(--ease), background 0.15s, box-shadow 0.15s;
+}
+
+.qnav__btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+.qnav__btn:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.qnav__btn.is-answered {
+  background: var(--ink-2);
+  color: var(--paper-2);
+}
+
+.qnav__btn.is-correct {
+  border-color: var(--ok);
+  background: var(--ok);
+  color: var(--white);
+}
+
+.qnav__btn.is-wrong {
+  border-color: var(--bad);
+  background: var(--bad);
+  color: var(--white);
+}
+
+.qnav__btn.is-current {
+  box-shadow: 0 0 0 3px var(--gold), 3px 3px 0 var(--ink);
+}
+
+.qnav__btn.is-current:not(.is-answered):not(.is-correct):not(.is-wrong) {
+  background: var(--gold-soft);
 }
 
 .question-card {
@@ -2316,7 +2415,16 @@ h1, h2, h3, p {
   }
 
   .question-card__actions .btn--ghost {
-    flex: 1 1 100%;
+    flex: 1 1 40%;
+  }
+
+  .qnav {
+    padding: 12px 12px 13px;
+  }
+
+  .qnav__btn {
+    width: 32px;
+    height: 32px;
   }
 
   .question-card__actions-spacer {
